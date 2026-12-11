@@ -9,3 +9,6 @@ Versione 0.1 italiana. Nessuna dipendenza esterna. 50 recitazioni convenzionali 
 
 ## Limiti
 Archivio localStorage, soggetto a quota e cancellazione del browser. Esportare backup regolarmente. Il timer usa l'orologio del dispositivo e attribuisce la sessione al giorno del salvataggio. Il conteggio è convenzionale. Le immagini integrate sono disegni schematici originali; per centri buddisti usare una foto personale. Versione italiana; traduzioni, promemoria e ulteriori illustrazioni non ancora implementati. Le immagini si colorano per area. Nessuna verifica su dispositivi fisici effettuata.
+
+
+Versione 0.3: nuova palette e quattro immagini stagionali generate, salvate localmente. Caricare tutti i file nella radice del repository esistente. Il codice di archiviazione della pratica non cambia.
