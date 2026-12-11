@@ -1,0 +1,2 @@
+# Privacy
+Nessun account, analytics, microfono o trasmissione dei dati di pratica. Sessioni, obiettivi e immagini personali sono conservati nel browser mediante localStorage. Il backup viene esportato come file JSON non cifrato: custodirlo con cura. GitHub Pages può trattare dati tecnici di connessione secondo la propria informativa. La cancellazione dei dati del browser può eliminare lo storico. Le immagini esportate possono essere condivise volontariamente dall'utente.
