@@ -1,2 +1,10 @@
-const CACHE='daimoku-v03';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./style.css','./app.js','./art.js','./season.js','./spring.jpg','./summer.jpg','./autumn.jpg','./winter.jpg','./manifest.json','./icon-192.png','./icon-512.png']))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('daimoku-')&&k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===location.origin)e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))});
-self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+importScripts('./gallery.js');
+const CACHE='daimoku-v05';
+const ASSETS=['./','./index.html','./style.css?v=05','./app.js?v=05','./art.js?v=05','./gallery.js?v=05','./season.js?v=05','./spring.jpg','./summer.jpg','./autumn.jpg','./winter.jpg','./manifest.json','./icon-192.png','./icon-512.png',...GALLERY.flatMap(a=>['./'+a.src,'./'+a.thumb])];
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('daimoku-v')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+  if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(async()=>await caches.match('./index.html')));return}
+  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));
+});
