@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1749a6">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=05">
+<link rel="stylesheet" href="style.css?v=06">
 <title>Daimoku – La forza del noi</title>
 </head>
 <body>
@@ -28,6 +28,12 @@
   <div class="timer-display"><div id="clock" aria-label="Tempo trascorso">00:00:00</div><p id="count">0 Nam myoho renge kyo</p><p id="timerRate" class="hint"></p></div>
   <div class="actions"><button id="start" type="button">Avvia / Riprendi</button><button id="pause" type="button" class="secondary">Pausa</button><button id="save" type="button" class="sun">Concludi e salva</button></div>
   <small>Avvia il timer, mettilo in pausa quando necessario e concludi per registrare la sessione. La colorazione in corso viene confermata con il salvataggio.</small>
+  <div class="practice-status">
+    <p id="wakeStatus" role="status"></p>
+    <p id="chimeStatus" role="status"></p>
+    <button id="enableAudio" class="secondary" type="button" hidden>Attiva audio</button>
+    <a href="#practiceSettings">Impostazioni durante la recitazione</a>
+  </div>
   <p id="today" class="today"></p>
   <details><summary>Registrazione manuale</summary>
     <form id="manual"><label>Data della pratica<small>Scegli il giorno in cui hai recitato.</small><input name="date" type="date" required></label>
@@ -62,6 +68,18 @@
   <label>Ripristina backup<small>Importa un file JSON precedentemente esportato. Sostituisce i dati attuali.</small><input id="restore" type="file" accept="application/json"></label>
   <details class="danger-zone"><summary>Cancellazione definitiva</summary><p>Elimina tutto solo se desideri ricominciare da zero, compresi gli obiettivi non ancora conclusi.</p><button id="clear" class="danger">Cancella tutti i dati</button></details>
   <p class="hint">Nessun dato della pratica viene inviato a un server. Conserva un backup: il browser può cancellare i dati locali.</p>
+  <div class="rate-panel" id="practiceSettings">
+    <h3>Durante la recitazione</h3>
+    <form id="practiceForm">
+      <label class="radio-card practice-option"><input id="keepScreen" name="keepScreen" type="checkbox" checked><span><strong>Mantieni acceso lo schermo</strong><small>Evita il blocco automatico mentre reciti, se il dispositivo lo consente. Si disattiva in pausa o al salvataggio.</small></span></label>
+      <label class="radio-card practice-option"><input id="reminder" name="reminder" type="checkbox" checked><span><strong>Promemoria sonoro</strong><small>Una campanella delicata scandisce la recitazione. I minuti in pausa non vengono contati.</small></span></label>
+      <label for="reminderMinutes">Intervallo della campanella<small>Scegli ogni quanti minuti di Daimoku vuoi sentire il suono.</small></label>
+      <select id="reminderMinutes" name="minutes"><option value="5">Ogni 5 minuti</option><option value="10">Ogni 10 minuti</option><option value="15" selected>Ogni 15 minuti</option><option value="20">Ogni 20 minuti</option><option value="30">Ogni 30 minuti</option><option value="60">Ogni ora</option></select>
+      <div class="actions"><button type="submit">Salva impostazioni</button><button type="button" id="testChime" class="secondary">Prova la campanella</button></div>
+      <p class="hint" id="practiceSettingsStatus" role="status"></p>
+    </form>
+    <small>Lascia l’app visibile. Il browser o il risparmio energetico possono interrompere il mantenimento dello schermo e l’audio; non è una sveglia in background. Per sentire il suono controlla il volume del dispositivo e la modalità silenziosa.</small>
+  </div>
   <div class="rate-panel">
     <h3>Come contare il Daimoku</h3>
     <p>Scegli la conversione del tempo in recitazioni: standard oppure basata sul tuo ritmo personale.</p>
@@ -78,7 +96,7 @@
     </form>
   </div>
 </section>
-<footer>Daimoku – La forza del noi · v0.5<br>Iniziativa personale, non ufficiale SGI.</footer>
+<footer>Daimoku – La forza del noi · v0.6<br>Iniziativa personale, non ufficiale SGI.</footer>
 </main>
-<script src="season.js?v=05"></script><script src="art.js?v=05"></script><script src="gallery.js?v=05"></script><script src="app.js?v=05"></script>
+<script src="season.js?v=06"></script><script src="art.js?v=06"></script><script src="gallery.js?v=06"></script><script src="practice.js?v=06"></script><script src="app.js?v=06"></script>
 </body></html>

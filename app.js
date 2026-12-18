@@ -10,14 +10,14 @@ const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.i
 const dateLabel=v=>v.split('-').reverse().join('/');
 const validRate=v=>Number.isInteger(v)&&v>=1&&v<=600;
 const rateOf=s=>validRate(s.rate)?s.rate:STANDARD;
-const fresh=()=>({sessions:[],goals:[],timer:{elapsed:0,start:null,rate:null},dark:false,mode:'standard',personalRate:STANDARD});
+const fresh=()=>({sessions:[],goals:[],timer:{elapsed:0,start:null,rate:null},dark:false,mode:'standard',personalRate:STANDARD,practice:normalizePractice()});
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 function normalize(raw){
   if(!raw||!Array.isArray(raw.sessions)||!Array.isArray(raw.goals))throw Error('Archivio incompatibile');
   if(!raw.sessions.every(s=>validDate(s.date)&&Number.isFinite(s.seconds)&&s.seconds>=0&&Number.isFinite(s.seconds*rateOf(s))))throw Error('Sessioni non valide');
   if(!raw.goals.every(g=>typeof g.title==='string'&&validDate(g.from)&&validDate(g.to)&&g.from<=g.to&&Number.isFinite(g.amount)&&g.amount>0&&Number.isFinite(g.amount*3600)&&['hours','count'].includes(g.unit)))throw Error('Obiettivi non validi');
   const t=raw.timer||{};
-  return {...fresh(),sessions:raw.sessions.map(s=>({...s,rate:rateOf(s)})),goals:raw.goals.map(g=>({...g,title:g.title.trim()||'Il mio obiettivo',id:typeof g.id==='string'&&g.id?g.id:uid(),art:Object.hasOwn(names,g.art)?g.art:'photo-spring',photo:typeof g.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(g.photo)?g.photo:'',color:/^#[0-9a-f]{6}$/i.test(g.color)?g.color:'#1749a6',direction:directions.some(d=>d[0]===g.direction)?g.direction:'bottom'})),timer:{elapsed:Number.isFinite(t.elapsed)&&t.elapsed>=0?t.elapsed:0,start:Number.isFinite(t.start)&&t.start>=0?t.start:null,rate:validRate(t.rate)?t.rate:(t.elapsed>0||Number.isFinite(t.start)?STANDARD:null)},dark:!!raw.dark,mode:raw.mode==='personal'?'personal':'standard',personalRate:validRate(raw.personalRate)?raw.personalRate:STANDARD};
+  return {...fresh(),sessions:raw.sessions.map(s=>({...s,rate:rateOf(s)})),goals:raw.goals.map(g=>({...g,title:g.title.trim()||'Il mio obiettivo',id:typeof g.id==='string'&&g.id?g.id:uid(),art:Object.hasOwn(names,g.art)?g.art:'photo-spring',photo:typeof g.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/i.test(g.photo)?g.photo:'',color:/^#[0-9a-f]{6}$/i.test(g.color)?g.color:'#1749a6',direction:directions.some(d=>d[0]===g.direction)?g.direction:'bottom'})),timer:{elapsed:Number.isFinite(t.elapsed)&&t.elapsed>=0?t.elapsed:0,start:Number.isFinite(t.start)&&t.start>=0?t.start:null,rate:validRate(t.rate)?t.rate:(t.elapsed>0||Number.isFinite(t.start)?STANDARD:null)},dark:!!raw.dark,mode:raw.mode==='personal'?'personal':'standard',personalRate:validRate(raw.personalRate)?raw.personalRate:STANDARD,practice:normalizePractice(raw.practice)};
 }
 let data,readFailed=false;
 try{const saved=localStorage.getItem(KEY);data=saved?normalize(JSON.parse(saved)):fresh()}catch(e){data=fresh();readFailed=true;console.error(e);alert('Non è stato possibile leggere l’archivio locale. Per proteggere i dati precedenti, le modifiche sono bloccate: prova a ripristinare un backup valido.')}
@@ -185,14 +185,23 @@ function editArt(id,a){
   const actions=el('div','',f,'actions');el('button','Salva modifiche',actions);button('Annulla',actions,()=>f.remove(),'secondary');
   f.onsubmit=async e=>{e.preventDefault();try{const img=sel.value==='custom'?(file.files[0]?await photo(file.files[0]):g.photo):'';if(sel.value==='custom'&&!img)return alert('Seleziona una foto.');if(commit(d=>{const dest=d.goals.find(x=>x.id===id);if(dest)Object.assign(dest,{art:sel.value,photo:img,color:color.value,direction:dir.value})}))render()}catch{alert('Immagine non leggibile')}};
 }
+const practiceAssistant=createPracticeAssistant({
+  getState:()=>({running:data.timer.start!==null,elapsed:elapsed(),prefs:data.practice}),
+  onStatus:({screen,sound,enableAudio})=>{
+    if($('wakeStatus').textContent!==screen)$('wakeStatus').textContent=screen;
+    if($('chimeStatus').textContent!==sound)$('chimeStatus').textContent=sound;
+    $('enableAudio').hidden=!enableAudio;
+  }
+});
+$('enableAudio').onclick=()=>void practiceAssistant.unlock();
 function tick(){
   const s=elapsed();$('clock').textContent=fmt(s);$('count').textContent=num(estimated(s,timerRate()))+' Nam myoho renge kyo';
   $('timerRate').textContent='Conteggio: '+timerRate()+' recitazioni/minuto'+(data.timer.rate!==null?' · ritmo della sessione':'');
-  $('start').disabled=data.timer.start!==null;$('pause').disabled=data.timer.start===null;$('save').disabled=s<=0;
+  $('start').disabled=data.timer.start!==null;$('pause').disabled=data.timer.start===null;$('save').disabled=s<=0;practiceAssistant.tick();
 }
-$('start').onclick=()=>{if(data.timer.start===null&&commit(d=>{d.timer.start=Date.now();d.timer.rate=d.timer.rate||currentRate()}))tick()};
-$('pause').onclick=()=>{if(data.timer.start!==null){const s=elapsed(),rate=timerRate();if(commit(d=>{d.timer={elapsed:s,start:null,rate}}))tick()}};
-$('save').onclick=()=>{const s=elapsed(),rate=timerRate();if(s<=0)return;if(commit(d=>{d.sessions.push({date:day(),seconds:s,rate});d.timer={elapsed:0,start:null,rate:null}}))render()};
+$('start').onclick=()=>{if(data.timer.start===null&&commit(d=>{d.timer.start=Date.now();d.timer.rate=d.timer.rate||currentRate()})){practiceAssistant.sync({userGesture:true});tick()}};
+$('pause').onclick=()=>{if(data.timer.start!==null){const s=elapsed(),rate=timerRate();if(commit(d=>{d.timer={elapsed:s,start:null,rate}})){practiceAssistant.sync();tick()}}};
+$('save').onclick=()=>{const s=elapsed(),rate=timerRate();if(s<=0)return;if(commit(d=>{d.sessions.push({date:day(),seconds:s,rate});d.timer={elapsed:0,start:null,rate:null}})){practiceAssistant.sync();render()}};
 const manual=$('manual'),goal=$('goal');const m=manual.elements;
 m.date.value=day();m.date.max=day();
 goal.elements.from.value=day();const planned=new Date();planned.setDate(planned.getDate()+30);goal.elements.to.value=day(planned);
@@ -213,6 +222,13 @@ function render(){
   const st=$('stats');st.replaceChildren();const grid=el('div','',st,'stats-grid');const now=new Date(),week=new Date(now);week.setDate(now.getDate()-(now.getDay()+6)%7);
   for(const [label,from] of [['Settimana',day(week)],['Mese',d.slice(0,7)+'-01'],['Semestre',d.slice(0,4)+(now.getMonth()<6?'-01-01':'-07-01')],['Anno',d.slice(0,4)+'-01-01'],['Totale','0000-01-01']]){const n=totals(from,d),cell=el('div','',grid,'stat');el('span',label,cell);el('strong',fmt(n.seconds),cell);el('span',countLabel(n.count),cell)}
 }
+const pf=$('practiceForm'),pm=pf.elements;
+function updatePracticeOptions(){pm.minutes.disabled=!pm.reminder.checked;}
+function syncPractice(){pm.keepScreen.checked=data.practice.keepScreen;pm.reminder.checked=data.practice.reminder;pm.minutes.value=String(data.practice.minutes);updatePracticeOptions();}
+pf.onchange=()=>{updatePracticeOptions();$('practiceSettingsStatus').textContent='Salva le modifiche per applicarle.';};
+pf.onsubmit=e=>{e.preventDefault();const p=normalizePractice({keepScreen:pm.keepScreen.checked,reminder:pm.reminder.checked,minutes:Number(pm.minutes.value)});
+  if(commit(d=>{d.practice=p})){syncPractice();practiceAssistant.sync({userGesture:true});$('practiceSettingsStatus').textContent='Impostazioni salvate.'}};
+$('testChime').onclick=async()=>{$('practiceSettingsStatus').textContent=(await practiceAssistant.test())?'Suono di prova riprodotto.':'L’audio non è disponibile. Controlla le impostazioni del browser.'};
 const rf=$('rateForm'),rm=rf.elements;
 function updateRatePreview(){const personal=rm.mode.value==='personal';$('personalRateField').hidden=!personal;rm.rate.disabled=!personal;rm.rate.required=personal;const rate=personal?Number(rm.rate.value):STANDARD;$('ratePreview').textContent=validRate(rate)?'20 minuti = '+num(rate*20)+' Nam · 1 ora = '+num(rate*60)+' Nam':'Inserisci un numero intero valido da 1 a 600.'}
 function syncRate(){rm.mode.value=data.mode;rm.rate.value=data.personalRate;updateRatePreview()}
@@ -220,7 +236,7 @@ rf.oninput=()=>{updateRatePreview();$('rateStatus').textContent=''};rf.onchange=
 rf.onsubmit=e=>{e.preventDefault();const mode=rm.mode.value,rate=Number(rm.rate.value);if(mode==='personal'&&!validRate(rate))return;if(commit(d=>{d.mode=mode;if(mode==='personal')d.personalRate=rate})){syncRate();tick();$('rateStatus').textContent='Metodo salvato: '+currentRate()+' recitazioni al minuto.'}};
 $('theme').onclick=()=>{if(commit(d=>d.dark=!d.dark))render()};
 $('backup').onclick=()=>{let content=data;if(readFailed){try{download(new Blob([localStorage.getItem(KEY)||''],{type:'application/json'}),'daimoku-backup-originale.json');return}catch{}}let season='auto';try{season=localStorage.getItem('daimoku-season')||'auto'}catch{}download(new Blob([JSON.stringify({...content,season})],{type:'application/json'}),'daimoku-backup.json')};
-$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const raw=JSON.parse(await file.text()),next=normalize(raw);if(confirm('Ripristinare il backup e sostituire i dati attuali?')){if(commit(d=>{Object.assign(d,next)},{replace:true})){if(['auto','spring','summer','autumn','winter'].includes(raw.season)){const select=$('seasonSelect');select.value=raw.season;select.dispatchEvent(new Event('change'))}syncRate();render()}}}catch{alert('Backup non valido. Nessun dato è stato sostituito.')}finally{e.target.value=''}};
-$('clear').onclick=()=>{if(confirm('Cancellare definitivamente tutti i dati locali, anche gli obiettivi in corso?')){if(commit(d=>Object.assign(d,fresh()),{replace:true})){syncRate();render()}}};
-syncRate();render();let lastDay=day();setInterval(()=>{tick();if(day()!==lastDay){lastDay=day();render()}else cards.forEach(item=>updateCard(item))},1000);
+$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const raw=JSON.parse(await file.text()),next=normalize(raw);if(confirm('Ripristinare il backup e sostituire i dati attuali?')){if(commit(d=>{Object.assign(d,next)},{replace:true})){if(['auto','spring','summer','autumn','winter'].includes(raw.season)){const select=$('seasonSelect');select.value=raw.season;select.dispatchEvent(new Event('change'))}syncRate();syncPractice();practiceAssistant.sync();render()}}}catch{alert('Backup non valido. Nessun dato è stato sostituito.')}finally{e.target.value=''}};
+$('clear').onclick=()=>{if(confirm('Cancellare definitivamente tutti i dati locali, anche gli obiettivi in corso?')){if(commit(d=>Object.assign(d,fresh()),{replace:true})){syncRate();syncPractice();practiceAssistant.sync();render()}}};
+syncRate();syncPractice();practiceAssistant.sync();render();setInterval(()=>void practiceAssistant.refreshWake(),20000);let lastDay=day();setInterval(()=>{tick();if(day()!==lastDay){lastDay=day();render()}else cards.forEach(item=>updateCard(item))},1000);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(console.warn);
